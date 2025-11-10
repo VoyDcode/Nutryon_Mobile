@@ -1,7 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet } from 'react-native';
+// app/(onboarding)/idade.tsx
 import { useRouter } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
+import { Text } from 'react-native';
+import PrimaryButton from '../../components/ui/PrimaryButton';
+import ProgressDots from '../../components/ui/ProgressDots';
+import Screen from '../../components/ui/Screen';
+import TextField from '../../components/ui/TextField';
 import { getIdade, saveIdade } from '../../libs/storage/onboarding';
+import { typography as T } from '../../libs/ui/theme';
 
 export default function IdadeScreen() {
   const router = useRouter();
@@ -22,12 +28,12 @@ export default function IdadeScreen() {
   if (!loaded) return null;
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Qual sua idade?</Text>
-      <Text style={styles.subtitle}>Informe em anos completos</Text>
+    <Screen>
+      <ProgressDots total={7} active={1} />
+      <Text style={T.title}>Qual sua idade?</Text>
+      <Text style={T.subtitle}>Informe em anos completos</Text>
 
-      <TextInput
-        style={styles.input}
+      <TextField
         value={idadeStr}
         onChangeText={setIdadeStr}
         keyboardType="number-pad"
@@ -35,28 +41,10 @@ export default function IdadeScreen() {
         maxLength={3}
       />
 
-      <Pressable
-        style={[styles.button, !isValid && styles.buttonDisabled]}
-        disabled={!isValid}
-        onPress={async () => {
-          await saveIdade(idadeNum);
-          // Próxima tela do onboarding (vamos criar depois)
-          // ex.: router.push('/(onboarding)/genero')
-          router.push('/(onboarding)/genero'); // temporário se ainda não criou a próxima
-        }}
-      >
-        <Text style={styles.buttonText}>Continuar</Text>
-      </Pressable>
-    </View>
+      <PrimaryButton title="Continuar" disabled={!isValid} onPress={async () => {
+        await saveIdade(idadeNum);
+        router.push('/(onboarding)/genero');
+      }} />
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, padding: 24, justifyContent: 'center', gap: 16 },
-  title: { fontSize: 28, fontWeight: '700' },
-  subtitle: { fontSize: 14, opacity: 0.7 },
-  input: { borderWidth: 1, borderColor: '#ddd', borderRadius: 12, padding: 16, fontSize: 18 },
-  button: { marginTop: 4, padding: 16, borderRadius: 12, alignItems: 'center', backgroundColor: '#111' },
-  buttonDisabled: { opacity: 0.4 },
-  buttonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
-});

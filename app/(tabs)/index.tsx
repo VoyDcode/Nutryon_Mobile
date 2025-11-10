@@ -1,65 +1,127 @@
-// app/(tabs)/index.tsx
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useEffect, useMemo, useState } from 'react';
+import Screen from '../../components/ui/Screen';
+import Card from '../../components/ui/Card';
+import PrimaryButton from '../../components/ui/PrimaryButton';
+import ProgressBar from '../../components/ui/ProgressBar';
+import { View, Text, StyleSheet, Alert } from 'react-native';
+import { colors, spacing, typography as T } from '../../libs/ui/theme';
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
-import { getAltura, getGenero, getIdade, getPeso, ONB_KEYS, setOnboardingDone } from '../../libs/storage/onboarding';
+import {
+  getRequisitos, calcularRequisitos, getIdade, getGenero, getAltura, getPeso,
+  getAtividade, getObjetivo, Requisitos, ONB_KEYS
+} from '../../libs/storage/onboarding';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export default function HomeTab() {
   const router = useRouter();
-  const [vals, setVals] = useState<{idade?: number|null; genero?: string|null; altura?: number|null; peso?: number|null}>({});
 
+  const [req, setReq] = useState<Requisitos | null>(null);
+  const [consumido, setConsumido] = useState(0); // por enquanto 0 — depois integramos com refeições
+
+  // carrega requisitos; se não houver, calcula a partir dos dados do onboarding
   useEffect(() => {
     (async () => {
-      const idade = await getIdade();
-      const genero = await getGenero();
-      const altura = await getAltura();
-      const peso = await getPeso();
-      setVals({ idade, genero, altura, peso });
-    })();
-  }, []);
+      const r = await getRequisitos();
+      if (r) { setReq(r); return; }
 
-  async function resetOnboarding() {
-    try {
-      await AsyncStorage.multiRemove([
-        ONB_KEYS.idade, ONB_KEYS.genero, ONB_KEYS.altura, ONB_KEYS.peso, ONB_KEYS.done
+      const [idade, genero, altura, peso, atividade, objetivo] = await Promise.all([
+        getIdade(), getGenero(), getAltura(), getPeso(), getAtividade(), getObjetivo()
       ]);
-      Alert.alert('Onboarding', 'Resetado. Vamos começar de novo.');
-      router.replace('/(onboarding)/idade'); // ⇦ vai direto pra 1ª tela
-    } catch (e: any) {
-      console.error(e);
-      Alert.alert('Erro', String(e?.message ?? e));
-    }
-  }
+      if (idade == null || !genero || altura == null || peso == null || !atividade || !objetivo) {
+        Alert.alert('Complete o cadastro', 'Vamos voltar ao onboarding.');
+        router.replace('/(onboarding)/idade');
+        return;
+      }
+      setReq(calcularRequisitos(idade, genero, altura, peso, atividade, objetivo));
+    })();
+  }, [router]);
 
-  async function concluirOnboarding() {
-    await setOnboardingDone(true);
-    Alert.alert('Onboarding', 'Marcado como concluído.');
-    router.replace('/(tabs)'); // ⇦ volta pras tabs
-  }
+  const restante = useMemo(() => {
+    return req ? Math.max(0, Math.round(req.alvoCal - consumido)) : 0;
+  }, [req, consumido]);
+
+  if (!req) return <Screen><Text style={T.body}>Carregando…</Text></Screen>;
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Home</Text>
-      <Text>Idade: {vals.idade ?? '-'}</Text>
-      <Text>Gênero: {vals.genero ?? '-'}</Text>
-      <Text>Altura (cm): {vals.altura ?? '-'}</Text>
-      <Text>Peso (kg): {vals.peso ?? '-'}</Text>
+    <Screen>
+      {/* Cabeçalho */}
+      <Text style={[T.title, { marginBottom: 4 }]}>Hoje</Text>
+      <Text style={T.subtitle}>Acompanhe suas metas do dia</Text>
 
-      <Pressable style={styles.button} onPress={resetOnboarding}>
-        <Text style={styles.buttonText}>Resetar onboarding</Text>
-      </Pressable>
+      {/* Card de calorias */}
+      <Card>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: spacing.md }}>
+          <View>
+            <Text style={[T.label, { color: colors.textMuted }]}>Meta diária</Text>
+            <Text style={[T.title, { marginTop: 2 }]}>{req.alvoCal.toLocaleString('pt-BR')} kcal</Text>
+          </View>
+          <View style={{ alignItems: 'flex-end' }}>
+            <Text style={[T.label, { color: colors.textMuted }]}>Consumido</Text>
+            <Text style={[T.body, { fontWeight: '700' }]}>{consumido.toLocaleString('pt-BR')} kcal</Text>
+          </View>
+        </View>
 
-      <Pressable style={[styles.button, { backgroundColor: '#444' }]} onPress={concluirOnboarding}>
-        <Text style={styles.buttonText}>Marcar onboarding como concluído</Text>
-      </Pressable>
-    </View>
+        <ProgressBar value={consumido} max={req.alvoCal} />
+
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 }}>
+          <Text style={T.label}>Restante</Text>
+          <Text style={[T.body, { fontWeight: '600' }]}>{restante.toLocaleString('pt-BR')} kcal</Text>
+        </View>
+      </Card>
+
+      {/* Macros */}
+      <Text style={[T.subtitle, { color: colors.text, marginTop: 8 }]}>Macros do dia</Text>
+      <View style={styles.macrosRow}>
+        <View style={styles.macroItem}>
+          <Text style={styles.macroTitle}>Proteínas</Text>
+          <Text style={styles.macroVal}>{req.macros.protein_g} g</Text>
+        </View>
+        <View style={styles.macroItem}>
+          <Text style={styles.macroTitle}>Gorduras</Text>
+          <Text style={styles.macroVal}>{req.macros.fat_g} g</Text>
+        </View>
+        <View style={styles.macroItem}>
+          <Text style={styles.macroTitle}>Carbos</Text>
+          <Text style={styles.macroVal}>{req.macros.carbs_g} g</Text>
+        </View>
+      </View>
+
+      {/* CTA adicionar prato */}
+      <PrimaryButton
+        title="Adicionar prato"
+        onPress={() => router.push('/(tabs)/add')}
+        style={{ marginTop: spacing.lg }}
+      />
+
+      {/* Ferramentas de dev – pode remover depois */}
+      <View style={{ gap: 8, marginTop: spacing.lg }}>
+        <PrimaryButton
+          title="Resetar onboarding"
+          onPress={async () => {
+            await AsyncStorage.multiRemove(Object.values(ONB_KEYS));
+            router.replace('/(onboarding)/idade');
+          }}
+          style={{ backgroundColor: '#2c2c2c' }}
+        />
+      </View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 24, gap: 8 },
-  title: { fontSize: 24, fontWeight: '700', marginBottom: 8 },
-  button: { marginTop: 12, padding: 14, borderRadius: 12, backgroundColor: '#111', alignItems: 'center' },
-  buttonText: { color: '#fff', fontWeight: '600' }
+  macrosRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  macroItem: {
+    flex: 1,
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: spacing.lg,
+    alignItems: 'center',
+  },
+  macroTitle: { ...T.label, color: '#cfcfcf' },
+  macroVal: { ...T.body, fontWeight: '700' },
 });

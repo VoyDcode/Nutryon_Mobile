@@ -1,7 +1,12 @@
-import { useEffect, useState } from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Text, View } from 'react-native';
+import CardOption from '../../components/ui/CardOption';
+import PrimaryButton from '../../components/ui/PrimaryButton';
+import ProgressDots from '../../components/ui/ProgressDots';
+import Screen from '../../components/ui/Screen';
 import { Objetivo, getObjetivo, saveObjetivo } from '../../libs/storage/onboarding';
+import { typography as T } from '../../libs/ui/theme';
 
 const options: { label: string; value: Objetivo; sub: string }[] = [
   { label: 'Perder peso', value: 'perder',  sub: '-15% das calorias' },
@@ -21,50 +26,31 @@ export default function ObjetivoScreen() {
   }, []);
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Qual seu objetivo?</Text>
-      <View style={styles.group}>
-        {options.map(opt => {
-          const selected = value === opt.value;
-          return (
-            <Pressable
-              key={opt.value}
-              onPress={() => setValue(opt.value)}
-              style={[styles.card, selected && styles.cardSelected]}
-            >
-              <Text style={[styles.cardTitle, selected && styles.cardTitleSelected]}>{opt.label}</Text>
-              <Text style={[styles.cardDesc, selected && styles.cardDescSelected]}>{opt.sub}</Text>
-            </Pressable>
-          );
-        })}
+    <Screen>
+      <ProgressDots total={7} active={6} />
+      <Text style={T.title}>Qual seu objetivo?</Text>
+
+      <View style={{ gap: 12 }}>
+        {options.map(o => (
+          <CardOption
+            key={o.value}
+            title={o.label}
+            desc={o.sub}
+            selected={o.value === value}
+            onPress={() => setValue(o.value)}
+          />
+        ))}
       </View>
 
-      <Pressable
-        style={[styles.button, !value && styles.buttonDisabled]}
+      <PrimaryButton
+        title="Continuar"
         disabled={!value}
         onPress={async () => {
           if (!value) return;
           await saveObjetivo(value);
           router.push('/(onboarding)/requisitos');
         }}
-      >
-        <Text style={styles.buttonText}>Continuar</Text>
-      </Pressable>
-    </View>
+      />
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, padding: 24, justifyContent: 'center', gap: 16 },
-  title: { fontSize: 28, fontWeight: '700' },
-  group: { gap: 12 },
-  card: { borderWidth: 1, borderColor: '#ddd', borderRadius: 12, padding: 14 },
-  cardSelected: { backgroundColor: '#111', borderColor: '#111' },
-  cardTitle: { fontSize: 16, fontWeight: '600' },
-  cardDesc: { fontSize: 12, opacity: 0.7 },
-  cardTitleSelected: { color: '#fff' },
-  cardDescSelected: { color: '#fff' },
-  button: { marginTop: 8, padding: 16, borderRadius: 12, alignItems: 'center', backgroundColor: '#111' },
-  buttonDisabled: { opacity: 0.4 },
-  buttonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
-});

@@ -1,5 +1,10 @@
 import { useEffect, useState } from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import Screen from '../../components/ui/Screen';
+import Chip from '../../components/ui/Chip';
+import PrimaryButton from '../../components/ui/PrimaryButton';
+import ProgressDots from '../../components/ui/ProgressDots';
+import { Text, View } from 'react-native';
+import { typography as T } from '../../libs/ui/theme';
 import { useRouter } from 'expo-router';
 import { Genero, getGenero, saveGenero } from '../../libs/storage/onboarding';
 
@@ -12,7 +17,6 @@ const options: { label: string; value: Genero }[] = [
 export default function GeneroScreen() {
   const router = useRouter();
   const [value, setValue] = useState<Genero | null>(null);
-  const isValid = value !== null;
 
   useEffect(() => {
     (async () => {
@@ -22,49 +26,30 @@ export default function GeneroScreen() {
   }, []);
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Qual seu gênero?</Text>
-      <View style={styles.group}>
-        {options.map(opt => {
-          const selected = value === opt.value;
-          return (
-            <Pressable
-              key={opt.value}
-              onPress={() => setValue(opt.value)}
-              style={[styles.chip, selected && styles.chipSelected]}
-            >
-              <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
-                {opt.label}
-              </Text>
-            </Pressable>
-          );
-        })}
+    <Screen>
+      <ProgressDots total={7} active={2} />
+      <Text style={T.title}>Qual seu gênero?</Text>
+
+      <View style={{ gap: 12 }}>
+        {options.map(opt => (
+          <Chip
+            key={opt.value}
+            label={opt.label}
+            selected={value === opt.value}
+            onPress={() => setValue(opt.value)}
+          />
+        ))}
       </View>
 
-      <Pressable
-        style={[styles.button, !isValid && styles.buttonDisabled]}
-        disabled={!isValid}
+      <PrimaryButton
+        title="Continuar"
+        disabled={!value}
         onPress={async () => {
           if (!value) return;
           await saveGenero(value);
           router.push('/(onboarding)/altura');
         }}
-      >
-        <Text style={styles.buttonText}>Continuar</Text>
-      </Pressable>
-    </View>
+      />
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, padding: 24, justifyContent: 'center', gap: 16 },
-  title: { fontSize: 28, fontWeight: '700' },
-  group: { flexDirection: 'column', gap: 12 },
-  chip: { borderWidth: 1, borderColor: '#ddd', borderRadius: 12, padding: 16 },
-  chipSelected: { backgroundColor: '#111', borderColor: '#111' },
-  chipText: { fontSize: 16 },
-  chipTextSelected: { color: '#fff', fontWeight: '600' },
-  button: { marginTop: 8, padding: 16, borderRadius: 12, alignItems: 'center', backgroundColor: '#111' },
-  buttonDisabled: { opacity: 0.4 },
-  buttonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
-});
